@@ -1,17 +1,23 @@
-# docx-thesis-skill —— 中文论文 Word 排版技能包
+# docx-thesis-skill —— 中文论文 / 课程设计报告 Word 排版技能包
 
-把「学校模板 .doc → 合规论文 docx」的完整流程（**封面提取复刻 / 目录页码 / 论文字体**）
-打包成一个可复用的 skill。给 AI agent 用的流程说明在 `SKILL.md`，本文给人看。
+把「学校/课程模板 .doc → 合规论文/报告 docx」的完整流程（**封面提取复刻 /
+目录页码 / 字体版式 / 参考文献**）打包成一个可复用的 skill。给 AI agent 用的流程说明在
+`SKILL.md`，本文给人看。
 
 ## 能做什么
 
-1. **提取模板封面**：把 .doc 模板的封面渲染成图片、导出校徽等内嵌素材、
+1. **模板封面提取**：把 .doc 模板的封面渲染成图片、导出校徽等内嵌素材、
    输出字号/下划线/缩进等精确格式清单（`scripts/extract_template_cover.py`）。
 2. **复刻封面**：校徽横幅 + 宋体 32 标题 + 下划线填空信息栏 + 日期，
    支持单页（结课类）与两页（课设类：编号/校徽/标题 + 信息栏/日期）两种版式。
 3. **目录**：生成 Word 目录域（可右键「更新域」），并回填**实测页码**（点线引导、右对齐）。
-4. **论文字体**：中文宋体 / 西文 Times New Roman / 标题黑体，小四 12 pt、1.5 倍行距、
-   首行缩进 2 字符，A4 页边距 3.17/2.54 cm。
+4. **两套版式规范**：
+   - 说明书模板（`font-spec.md`）：中文宋体 / 西文 Times New Roman / 标题黑体，
+     小四 12 pt、1.5 倍行距、首行缩进 2 字符，A4 页边距 3.17/2.54 cm；
+   - 课程设计报告模板（`report-spec.md`）：A4 四边 2.5 cm、正文小四宋体单倍行距、
+     题目 3 号黑体居中、一/二级标题宋体小四靠左加粗/不加粗、两级目录
+     （一级黑体小四、二级宋体小四、1.5 倍行距）、7 章正文结构、参考文献五号
+     （至少 5 篇近 5 年文献，含五类著录格式模板）。
 5. **页码分节**：封面和目录不编页码，正文从第 1 页起；每章另起一页。
 
 ## 目录结构
@@ -26,7 +32,8 @@ thesis-docx-skill/
 │   └── finalize_docx.py           # 目录实测页码回填
 ├── references/
 │   ├── cover-layout.md            # 模板封面精确版式参数
-│   ├── font-spec.md               # 论文字体与版式要求
+│   ├── font-spec.md               # 说明书模板：论文字体与版式要求
+│   ├── report-spec.md             # 课程设计报告模板：格式规范、7 章结构、参考文献、评分自查
 │   ├── toc-paging.md              # 目录域 + 页码方案（含已知坑）
 │   ├── templates/                 # 脱敏后的模板 .doc 原件（参考）
 │   └── renders/                   # 模板封面渲染图（排版参照）
@@ -69,6 +76,23 @@ python3 scripts/finalize_docx.py 你的文档.docx
 `finalize_docx.py` 的原理（aspose 评估版会截断长文档，所以分章切片测页再拼接）
 写在 `references/toc-paging.md`，改脚本前建议先读。
 
+### 课程设计报告模板（`report-spec.md`）
+
+```python
+from scripts.dochelp import (new_report_doc, report_title, report_h1,
+                             report_h2, body, toc, refs, start_body_section)
+
+doc = new_report_doc()          # A4 + 四边 2.5 cm
+report_title(doc, '论文题目')    # 3 号黑体居中
+report_h1(doc, '1. 概述')        # 宋体小四、靠左、加粗
+report_h2(doc, '1.1 项目背景')   # 宋体小四、靠左、不加粗
+body(doc, '正文……', line=1.0)   # 宋体/TNR 小四、单倍行距、首行缩进 2 字符
+toc(doc, ENTRIES, title='目    录', title_size=16, title_font='黑体',
+    level_fonts={1: ('黑体', 12), 2: ('宋体', 12)}, line_spacing=1.5)
+start_body_section(doc)         # 正文页码从 1 起，页脚居中
+refs(doc, ['[1] ……', '[2] ……'])  # 参考文献标题 + 五号宋体/TNR 条目
+```
+
 ## 注意事项 / 已知坑
 
 - **aspose 评估版**会给加载的文档注入水印、超过约 200 段会截断——只用于测页和渲染，
@@ -81,7 +105,14 @@ python3 scripts/finalize_docx.py 你的文档.docx
 
 ## 脱敏说明
 
-`references/templates/` 内的两份模板原件已做脱敏处理：
+`references/report-spec.md` 由课程《报告规范》模板提炼，已做脱敏处理：
+
+- **不包含**模板封面页、目录样例页（原件含课程名称、专业、指导教师姓名、
+  学生信息栏与样例项目题目）；
+- 规范中的课程名称、专业名称、指导教师、样例项目题目均已剔除或泛化为通用表述；
+- 仅保留通用的页面/字体/目录/参考文献/结构/评分要求，以及五类参考文献著录格式框架。
+
+`references/templates/` 内的两份说明书模板原件已做脱敏处理：
 
 - 文件名去除了学号与姓名（原名含个人标识）；
 - 文档属性（最后保存者 `last_saved_by`，属性流与 1Table 中的痕迹）已替换为 `public`；

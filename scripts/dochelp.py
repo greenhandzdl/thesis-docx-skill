@@ -1,11 +1,16 @@
 # -*- coding: utf-8 -*-
-"""Shared docx layout helpers for Island Roam papers.
+"""Shared docx layout helpers for Chinese thesis / course reports.
 
-Fonts: 中文宋体 / 西文 Times New Roman / 标题黑体 / 代码 Consolas.
-Body: 小四(12pt), 1.5倍行距, 首行缩进2字符.  A4 + 3.17/2.54cm margins.
-Template cover pages (from .doc templates) + Word TOC field with cached
-page numbers + section-based page numbering (front matter unnumbered,
-body restarts at 1).
+Two template families:
+- 说明书模板 (font-spec.md): 中文宋体 / 西文 Times New Roman / 标题黑体,
+  小四 12pt, 1.5 倍行距, 首行缩进 2 字符, A4 + 3.17/2.54cm margins,
+  cover pages + Word TOC field with cached page numbers + section-based
+  page numbering (front matter unnumbered, body restarts at 1).
+- 课程设计报告模板 (report-spec.md): A4 + 四边 2.5cm, 正文小四宋体单倍行距,
+  题目 3号黑体居中, 一/二级标题宋体小四靠左加粗/不加粗, 两级目录
+  (一级黑体小四、二级宋体小四、1.5 倍行距), 参考文献标题黑体小四段前 1 行、
+  正文五号宋体/TNR 单倍行距. Use new_report_doc / report_title / report_h1 /
+  report_h2 / body(line=1.0) / toc(title_font=...) / refs.
 """
 import os
 from docx import Document
@@ -54,13 +59,18 @@ def _fmt_para(p, line=1.5, before=0, after=0, first=True):
         ind.set(qn('w:firstLine'), '480')
 
 
-def new_doc():
+def new_doc(margin_tb=2.54, margin_lr=3.17):
     doc = Document()
     s = doc.sections[0]
     s.page_width, s.page_height = Cm(21), Cm(29.7)
-    s.left_margin = s.right_margin = Cm(3.17)
-    s.top_margin = s.bottom_margin = Cm(2.54)
+    s.left_margin = s.right_margin = Cm(margin_lr)
+    s.top_margin = s.bottom_margin = Cm(margin_tb)
     return doc
+
+
+def new_report_doc():
+    """课程设计报告：A4，上下左右各 2.5cm 页边距（report-spec.md）。"""
+    return new_doc(margin_tb=2.5, margin_lr=2.5)
 
 
 # ---------------------------------------------------------------- headings
@@ -95,11 +105,55 @@ def h3(doc, text):
     return p
 
 
+# ------ 课程设计报告变体（report-spec.md）：3号黑体题目 + 两级宋体标题
+
+def report_title(doc, text):
+    """论文题目：3号(16pt)黑体，居中。"""
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    pf = p.paragraph_format
+    pf.line_spacing = 1.5
+    pf.space_before = Pt(0)
+    pf.space_after = Pt(12)
+    pf.first_line_indent = Pt(0)
+    set_run_font(p.add_run(text), east='黑体', size=16, bold=True)
+    return p
+
+
+def report_h1(doc, text, page_break=False):
+    """一级大标题：小四宋体，靠左，加粗（report-spec.md）。"""
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    pf = p.paragraph_format
+    pf.line_spacing = 1.0
+    pf.space_before = Pt(12)
+    pf.space_after = Pt(6)
+    pf.first_line_indent = Pt(0)
+    if page_break:
+        pf.page_break_before = True
+    set_run_font(p.add_run(text), east='宋体', size=12, bold=True)
+    return p
+
+
+def report_h2(doc, text):
+    """二级大标题：小四宋体，靠左，不加粗（report-spec.md）。"""
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    pf = p.paragraph_format
+    pf.line_spacing = 1.0
+    pf.space_before = Pt(6)
+    pf.space_after = Pt(3)
+    pf.first_line_indent = Pt(0)
+    set_run_font(p.add_run(text), east='宋体', size=12, bold=False)
+    return p
+
+
 # -------------------------------------------------------------------- body
 
-def body(doc, text, bold_label=None, size=12):
+def body(doc, text, bold_label=None, size=12, line=1.5, first=True,
+         before=0, after=0):
     p = doc.add_paragraph()
-    _fmt_para(p)
+    _fmt_para(p, line=line, before=before, after=after, first=first)
     if bold_label:
         set_run_font(p.add_run(bold_label), size=size, bold=True)
     if text:
@@ -380,20 +434,28 @@ def _raw_run(child):
     return r
 
 
-def toc(doc, entries, title='目    录', title_size=15):
+def toc(doc, entries, title='目    录', title_size=15, title_font='宋体',
+        level_fonts=None, line_spacing=1.3):
+    """Word TOC field with cached entries (placeholder page numbers '000').
+
+    默认参数 = 原说明书模板（宋体标题/条目 10.5pt，1.3 行距）；
+    课程设计报告模板用：title_font='黑体', title_size=16,
+    level_fonts={1: ('黑体', 12), 2: ('宋体', 12)}, line_spacing=1.5.
+    """
+    level_fonts = level_fonts or {}
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     pf = p.paragraph_format
     pf.space_before = Pt(0)
     pf.space_after = Pt(8)
     pf.first_line_indent = Pt(0)
-    set_run_font(p.add_run(title), east='宋体', size=title_size, bold=True)
+    set_run_font(p.add_run(title), east=title_font, size=title_size, bold=True)
 
     paras = []
     for lvl, text in entries:
         ep = doc.add_paragraph()
         epf = ep.paragraph_format
-        epf.line_spacing = 1.3
+        epf.line_spacing = line_spacing
         epf.space_before = Pt(0)
         epf.space_after = Pt(1)
         epf.first_line_indent = Pt(0)
@@ -401,10 +463,10 @@ def toc(doc, entries, title='目    录', title_size=15):
             epf.left_indent = Cm(0.74)
         epf.tab_stops.add_tab_stop(Cm(15.2), WD_TAB_ALIGNMENT.RIGHT,
                                    WD_TAB_LEADER.DOTS)
-        sz = 10.5
-        set_run_font(ep.add_run(text), east='宋体', size=sz)
-        set_run_font(ep.add_run('\t'), east='宋体', size=sz)
-        set_run_font(ep.add_run(PAGE_SLOT), east='宋体', size=sz)
+        east, sz = level_fonts.get(lvl, ('宋体', 10.5))
+        set_run_font(ep.add_run(text), east=east, size=sz)
+        set_run_font(ep.add_run('\t'), east=east, size=sz)
+        set_run_font(ep.add_run(PAGE_SLOT), east=east, size=sz)
         paras.append(ep)
 
     # field begin + instr + separate at start of first entry para
@@ -427,6 +489,38 @@ def toc(doc, entries, title='目    录', title_size=15):
     end.set(qn('w:fldCharType'), 'end')
     paras[-1]._p.append(_raw_run(end))
     return paras
+
+
+# ------------------------------------------------------------- references
+
+def refs(doc, items, heading='参考文献'):
+    """参考文献：标题黑体小四加粗（段前空1行/段后0行）+ 正文五号宋体/TNR单倍行距."""
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    pf = p.paragraph_format
+    pf.line_spacing = 1.0
+    pf.space_before = Pt(12)        # 1 行（小四 12pt）
+    pf.space_after = Pt(0)
+    pf.first_line_indent = Pt(0)
+    ppr = p._p.get_or_add_pPr()
+    sp = ppr.find(qn('w:spacing'))
+    if sp is not None:
+        sp.set(qn('w:beforeLines'), '100')   # 段前空 1 行（Word 原生“行”单位）
+        sp.set(qn('w:afterLines'), '0')
+    set_run_font(p.add_run(heading), east='黑体', size=12, bold=True)
+    out = []
+    for item in items:
+        ep = doc.add_paragraph()
+        ep.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        epf = ep.paragraph_format
+        epf.line_spacing = 1.0
+        epf.space_before = Pt(0)
+        epf.space_after = Pt(0)
+        epf.first_line_indent = Pt(0)
+        set_run_font(ep.add_run(item), east='宋体', latin='Times New Roman',
+                     size=10.5)
+        out.append(ep)
+    return p, out
 
 
 # ------------------------------------------------- section & page numbering

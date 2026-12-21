@@ -2,6 +2,9 @@
 
 > 实现见 `scripts/dochelp.py`（`toc` / `start_body_section`）与
 > `scripts/finalize_docx.py`（实测页码回填）。
+> 课程设计报告模板的目录字体/行距不同（“目录”黑体 16 pt、一级黑体 12 pt、
+> 二级宋体 12 pt、1.5 倍行距），见 `report-spec.md`；`toc()` 已支持
+> `title_font` / `level_fonts` / `line_spacing` 参数，分节与测页流程不变。
 
 ## 1. 页码规则
 
